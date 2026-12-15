@@ -95,25 +95,48 @@ export function SettingsField<T>({
           </button>
         </div>
       ) : (
-        <input
-          type={spec.kind === "number" ? "number" : "text"}
-          value={raw == null ? "" : String(raw)}
-          disabled={!editable}
-          min={spec.min}
-          max={spec.max}
-          step={spec.step}
-          onChange={(e) =>
-            onChange(
-              spec.path,
-              spec.kind === "number"
-                ? e.target.value === ""
-                  ? undefined
-                  : Number(e.target.value)
-                : e.target.value,
-            )
-          }
-          className={controlClass}
-        />
+        (() => {
+          const isNumber = spec.kind === "number";
+          const showUnit = isNumber && Boolean(spec.unit);
+          const input = (
+            <input
+              type={isNumber ? "number" : "text"}
+              value={
+                raw == null
+                  ? ""
+                  : isNumber && spec.scale && typeof raw === "number"
+                    ? String(raw / spec.scale)
+                    : String(raw)
+              }
+              disabled={!editable}
+              min={isNumber && spec.scale && spec.min != null ? spec.min / spec.scale : spec.min}
+              max={isNumber && spec.scale && spec.max != null ? spec.max / spec.scale : spec.max}
+              step={spec.step}
+              onChange={(e) =>
+                onChange(
+                  spec.path,
+                  isNumber
+                    ? e.target.value === ""
+                      ? undefined
+                      : spec.scale
+                        ? Math.round(Number(e.target.value) * spec.scale)
+                        : Number(e.target.value)
+                    : e.target.value,
+                )
+              }
+              className={controlClass + (showUnit ? " pr-14" : "")}
+            />
+          );
+          if (!showUnit) return input;
+          return (
+            <div className="relative">
+              {input}
+              <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-faint">
+                {spec.unit}
+              </span>
+            </div>
+          );
+        })()
       )}
 
       {spec.help && <span className="text-[11px] text-faint">{spec.help}</span>}

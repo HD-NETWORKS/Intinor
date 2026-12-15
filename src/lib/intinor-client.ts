@@ -75,6 +75,24 @@ export class IntinorApiError extends Error {
   }
 }
 
+/**
+ * Human-readable error text for any caught value. For an `IntinorApiError`,
+ * prefers the unit's own per-field validation reasons (e.g. which
+ * custom_encoding_modes entry and field, and why) over the generic top-level
+ * message ("Input validation failed") alone — the latter by itself gives no
+ * way to tell which field actually failed.
+ */
+export function describeApiError(err: unknown, fallback: string): string {
+  if (err instanceof IntinorApiError) {
+    const fieldErrors = err.detail.errors
+      ?.map((e) => (e.fields?.length ? `${e.fields.join(", ")}: ${e.message}` : e.message))
+      .join("; ");
+    return `${fieldErrors || err.message} (HTTP ${err.status})`;
+  }
+  if (err instanceof Error) return err.message;
+  return fallback;
+}
+
 /** Subresources bundled into a GET via the API's `include` parameter. */
 export type Include = string[];
 
