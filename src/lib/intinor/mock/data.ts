@@ -817,7 +817,8 @@ export const mockEncodingSettings: EncodingSettingsResponse = {
           ],
         },
         {
-          value: "mp2",
+          // Confirmed live: the real unit's codec id for MP2 is "mpa", not "mp2".
+          value: "mpa",
           description: "MPEG-1 Layer II",
           bitrate: { min: 64_000, max: 384_000 },
           tracks: { min: 1, max: 4 },

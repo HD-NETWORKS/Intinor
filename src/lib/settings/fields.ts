@@ -37,6 +37,8 @@ export interface FieldSpec {
    * for display, same as the value itself.
    */
   scale?: number;
+  /** For `kind: "select"` over a numeric field — writes `Number(value)` instead of the raw option string. */
+  numeric?: boolean;
 }
 
 export interface FieldSection {

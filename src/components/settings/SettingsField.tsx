@@ -58,7 +58,7 @@ export function SettingsField<T>({
         <select
           value={raw == null ? "" : String(raw)}
           disabled={!editable}
-          onChange={(e) => onChange(spec.path, e.target.value)}
+          onChange={(e) => onChange(spec.path, spec.numeric ? Number(e.target.value) : e.target.value)}
           className={controlClass}
         >
           {/* Keep the current value selectable even if the unit no longer
