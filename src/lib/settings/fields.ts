@@ -30,6 +30,13 @@ export interface FieldSpec {
   help?: string;
   /** Unit suffix for display in the confirm diff, e.g. "ms". */
   unit?: string;
+  /**
+   * The unit stores this field's number as `stored = displayed * scale`
+   * (e.g. a bit/s field shown to the user as kbit/s has `scale: 1000`).
+   * `min`/`max` are still given in stored units — SettingsField divides them
+   * for display, same as the value itself.
+   */
+  scale?: number;
 }
 
 export interface FieldSection {
@@ -49,5 +56,7 @@ export function displayValue(spec: FieldSpec, value: unknown): string {
     const opt = spec.options?.find((o) => o.value === String(value));
     return opt ? opt.label : String(value);
   }
-  return spec.unit ? `${value} ${spec.unit}` : String(value);
+  const shown =
+    spec.scale && typeof value === "number" ? value / spec.scale : value;
+  return spec.unit ? `${shown} ${spec.unit}` : String(shown);
 }
