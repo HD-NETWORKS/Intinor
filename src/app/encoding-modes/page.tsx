@@ -52,6 +52,17 @@ function globalFields(c: EncodingSettingsConstraints | undefined): FieldSpec[] {
   ];
 }
 
+/**
+ * Confirmed live (real-unit 422): "Only the following audio bitrates are
+ * allowed for MP2 at this samplerate: 32,48,56,64,80,96,112,128,160,192,224,
+ * 256,320,384 kbit/s." This is the standard MPEG-1 Layer II bitrate table —
+ * the unit's own `_constraints.custom_encoding_modes.audio_codecs` entry for
+ * MP2 (`value: "mpa"`) only exposes a flat `bitrate: {min, max}` range
+ * (24000–384000) that doesn't capture it, so it can't be derived and has to
+ * be hardcoded.
+ */
+const MP2_BITRATES_KBPS = [32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384];
+
 /** Fields for one custom_encoding_modes[index] entry, ranges narrowed to its currently-selected codec. */
 function customModeFields(
   mode: EncodingMode,
@@ -143,15 +154,23 @@ function customModeFields(
       kind: "select",
       options: optionsFromDescribed(c?.custom_encoding_modes?.audio_codecs),
     },
-    {
-      path: `${p}.audio.bitrate`,
-      label: "Audio bitrate",
-      kind: "number",
-      unit: "kbit/s",
-      scale: 1000,
-      min: ac?.bitrate?.min,
-      max: ac?.bitrate?.max,
-    },
+    mode.audio.codec === "mpa"
+      ? {
+          path: `${p}.audio.bitrate`,
+          label: "Audio bitrate",
+          kind: "select" as const,
+          numeric: true,
+          options: MP2_BITRATES_KBPS.map((k) => ({ value: String(k * 1000), label: `${k} kbit/s` })),
+        }
+      : {
+          path: `${p}.audio.bitrate`,
+          label: "Audio bitrate",
+          kind: "number" as const,
+          unit: "kbit/s",
+          scale: 1000,
+          min: ac?.bitrate?.min,
+          max: ac?.bitrate?.max,
+        },
     {
       path: `${p}.audio.tracks`,
       label: "Audio tracks",
@@ -165,6 +184,7 @@ function customModeFields(
             path: `${p}.audio.samplerate`,
             label: "Sample rate",
             kind: "select" as const,
+            numeric: true,
             options: numericOptions(ac.samplerate),
           },
         ]
@@ -199,7 +219,14 @@ function templateCustomMode(
   existing: EncodingMode[],
 ): EncodingMode {
   const vc = c?.custom_encoding_modes?.video_codecs?.[0];
-  const ac = c?.custom_encoding_modes?.audio_codecs?.[0];
+  // Prefer AAC over whatever happens to be audio_codecs[0] — MP2 ("mpa")
+  // has a hidden discrete bitrate list the unit's own _constraints doesn't
+  // expose (see MP2_BITRATES_KBPS above), so defaulting to it risks an
+  // immediately-invalid bitrate; AAC's bitrate is a true min/max range.
+  const ac =
+    c?.custom_encoding_modes?.audio_codecs?.find((a) => a.value === "aac") ??
+    c?.custom_encoding_modes?.audio_codecs?.[0];
+  const audioBitrate = ac?.value === "mpa" ? MP2_BITRATES_KBPS[0] * 1000 : (ac?.bitrate?.min ?? 128_000);
   return {
     id: nextCustomModeId(existing),
     description: "New custom mode",
@@ -220,7 +247,7 @@ function templateCustomMode(
     },
     audio: {
       codec: ac?.value ?? "aac",
-      bitrate: ac?.bitrate?.min ?? 128_000,
+      bitrate: audioBitrate,
       tracks: ac?.tracks?.min ?? 1,
       samplerate: ac?.samplerate?.[0]?.value ?? 48000,
     },
