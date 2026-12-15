@@ -182,13 +182,26 @@ function customModeFields(
   ];
 }
 
+/**
+ * The unit requires a custom mode's `id` to be an integer >= 1000 (confirmed
+ * live: "Custom encoding mode ID must be an integer >= 1000."), not an
+ * arbitrary client string — pick the lowest free one above every existing
+ * custom mode's id instead of inventing an unrelated string.
+ */
+function nextCustomModeId(existing: EncodingMode[]): string {
+  const used = existing.map((m) => Number(m.id)).filter((n) => Number.isInteger(n) && n >= 1000);
+  return String(used.length ? Math.max(...used) + 1 : 1000);
+}
+
 /** A fresh custom mode seeded from the first available codec options, so it's immediately valid. */
-function templateCustomMode(c: EncodingSettingsConstraints | undefined): EncodingMode {
+function templateCustomMode(
+  c: EncodingSettingsConstraints | undefined,
+  existing: EncodingMode[],
+): EncodingMode {
   const vc = c?.custom_encoding_modes?.video_codecs?.[0];
   const ac = c?.custom_encoding_modes?.audio_codecs?.[0];
   return {
-    // Placeholder client-side id — the unit assigns/validates the real one on save.
-    id: `custom-${Date.now()}`,
+    id: nextCustomModeId(existing),
     description: "New custom mode",
     group: "custom",
     group_description: "Custom",
@@ -197,7 +210,11 @@ function templateCustomMode(c: EncodingSettingsConstraints | undefined): Encodin
       format: vc?.format?.[0]?.value ?? "1920x1080p/25",
       bitrate: vc?.bitrate?.min ?? 4_000_000,
       profile: vc?.profile?.[0]?.value ?? "main",
-      level: vc?.level?.[0]?.value ?? "4.0",
+      // The unit computes a *minimum* valid level from the chosen
+      // resolution/bitrate/profile (confirmed live: "level was set too low
+      // for current settings"), so the lowest listed level is exactly the
+      // wrong default — the highest listed one is the safer starting point.
+      level: vc?.level?.at(-1)?.value ?? "4.0",
       gop: vc?.gop?.min ?? 50,
       chroma: vc?.chroma?.[0]?.value ?? "4:2:0",
     },
@@ -318,7 +335,10 @@ export default function EncodingModesPage() {
       prev
         ? {
             ...prev,
-            custom_encoding_modes: [...prev.custom_encoding_modes, templateCustomMode(prev._constraints)],
+            custom_encoding_modes: [
+              ...prev.custom_encoding_modes,
+              templateCustomMode(prev._constraints, prev.custom_encoding_modes),
+            ],
           }
         : prev,
     );
