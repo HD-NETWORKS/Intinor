@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useIntinorClient } from "@/hooks/useIntinorClient";
-import { IntinorApiError } from "@/lib/intinor-client";
+import { describeApiError } from "@/lib/intinor-client";
 import { useUnitMeta, writeModeOf } from "@/hooks/useUnitMeta";
 import { useSourceUsage } from "@/hooks/useSourceUsage";
 import { isMutable } from "@/lib/settings/mutable";
@@ -34,12 +34,6 @@ function parseSourceHref(href: string): { kind: SourceKind; index?: number } | n
   const vm = href.match(/video_mixers\/(\d+)/);
   if (vm) return { kind: "video_mixer", index: Number(vm[1]) };
   return null;
-}
-
-function describe(err: unknown, fallback: string): string {
-  if (err instanceof IntinorApiError) return `${err.message} (HTTP ${err.status})`;
-  if (err instanceof Error) return err.message;
-  return fallback;
 }
 
 interface EncoderRouterInfo {
@@ -112,7 +106,7 @@ export default function RouterPage() {
         setError(null);
       })
       .catch((err) => {
-        if (!cancelled) setError(describe(err, "Failed to load router panel"));
+        if (!cancelled) setError(describeApiError(err, "Failed to load router panel"));
       });
     return () => {
       cancelled = true;
@@ -161,7 +155,7 @@ export default function RouterPage() {
         setPending({ encoderIndex, loaded, changes });
         setStage("confirming");
       } catch (err) {
-        setSaveError(describe(err, "Could not read the encoder before proposing a change"));
+        setSaveError(describeApiError(err, "Could not read the encoder before proposing a change"));
         setStage("error");
       }
     },
@@ -189,7 +183,7 @@ export default function RouterPage() {
       setReloadTick((t) => t + 1);
       void refreshUsage();
     } catch (err) {
-      setSaveError(describe(err, "Save failed"));
+      setSaveError(describeApiError(err, "Save failed"));
       setStage("error");
     }
   }, [client, pending, refreshUsage]);

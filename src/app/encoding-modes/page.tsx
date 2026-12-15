@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useIntinorClient } from "@/hooks/useIntinorClient";
-import { IntinorApiError } from "@/lib/intinor-client";
+import { describeApiError } from "@/lib/intinor-client";
 import { useUnitMeta, writeModeOf } from "@/hooks/useUnitMeta";
 import type {
   CustomEncodingModesConstraintsAudioCodec,
@@ -208,12 +208,6 @@ function templateCustomMode(c: EncodingSettingsConstraints | undefined): Encodin
   };
 }
 
-function describe(err: unknown, fallback: string): string {
-  if (err instanceof IntinorApiError) return `${err.message} (HTTP ${err.status})`;
-  if (err instanceof Error) return err.message;
-  return fallback;
-}
-
 type SaveStage = "idle" | "confirming" | "saving" | "saved" | "error";
 
 export default function EncodingModesPage() {
@@ -262,7 +256,7 @@ export default function EncodingModesPage() {
         setError(null);
       })
       .catch((err) => {
-        if (!cancelled) setError(describe(err, "Failed to load encoding settings"));
+        if (!cancelled) setError(describeApiError(err, "Failed to load encoding settings"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -368,7 +362,7 @@ export default function EncodingModesPage() {
       setConflicts(detectConflicts(original, current, changes));
       setStage("confirming");
     } catch (err) {
-      setSaveError(describe(err, "Could not re-read settings before saving"));
+      setSaveError(describeApiError(err, "Could not re-read settings before saving"));
       setStage("error");
     }
   }, [original, changes, load]);
@@ -394,7 +388,7 @@ export default function EncodingModesPage() {
       setFresh(null);
       setStage("saved");
     } catch (err) {
-      setSaveError(describe(err, "Save failed"));
+      setSaveError(describeApiError(err, "Save failed"));
       setStage("error");
     }
   }, [fresh, changes, client, load]);

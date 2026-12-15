@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useIntinorClient } from "@/hooks/useIntinorClient";
 import { useSettingsEditor, type ArrayHelpers } from "@/hooks/useSettingsEditor";
 import { useUnitMeta } from "@/hooks/useUnitMeta";
-import { IntinorApiError } from "@/lib/intinor-client";
+import { describeApiError } from "@/lib/intinor-client";
 import type {
   UserCreateRequest,
   UserSettingsConstraints,
@@ -15,12 +15,6 @@ import { RemoveButton } from "@/lib/settings/common-sections";
 import type { FieldSection } from "@/lib/settings/fields";
 import { optionsFromDescribed } from "@/lib/settings/options";
 import { SettingsForm } from "@/components/settings/SettingsForm";
-
-function describe(err: unknown, fallback: string): string {
-  if (err instanceof IntinorApiError) return `${err.message} (HTTP ${err.status})`;
-  if (err instanceof Error) return err.message;
-  return fallback;
-}
 
 /**
  * Stateless by design: the picked resource disappears from `available` the
@@ -134,7 +128,7 @@ function DeleteUserControl({ username, onDeleted }: { username: string; onDelete
       await client.deleteUser(username);
       onDeleted();
     } catch (err) {
-      setError(describe(err, "Failed to delete user"));
+      setError(describeApiError(err, "Failed to delete user"));
       setBusy(false);
     }
   }
@@ -241,7 +235,7 @@ function AddUserForm({
       await client.createUser(body);
       onCreated();
     } catch (err) {
-      setError(describe(err, "Failed to create user"));
+      setError(describeApiError(err, "Failed to create user"));
       setBusy(false);
     }
   }
@@ -333,7 +327,7 @@ export default function UsersPage() {
           if (!cancelled && s._constraints) setRoleOptions(s._constraints.role);
         }
       } catch (err) {
-        if (!cancelled) setError(describe(err, "Failed to load local users"));
+        if (!cancelled) setError(describeApiError(err, "Failed to load local users"));
       }
     })();
     return () => {

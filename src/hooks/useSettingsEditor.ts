@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { IntinorApiError } from "@/lib/intinor-client";
+import { describeApiError } from "@/lib/intinor-client";
 import { buildPutBody, detectConflicts, type ConflictWarning } from "@/lib/settings/apply";
 import { diffSettings, type SettingsChange } from "@/lib/settings/diff";
 import type { FieldSection, FieldSpec } from "@/lib/settings/fields";
@@ -41,20 +41,6 @@ export interface SettingsEditor<T> {
   commit: () => Promise<void>;
 }
 
-function describe(err: unknown, fallback: string): string {
-  if (err instanceof IntinorApiError) {
-    // The unit's own per-field validation reasons (e.g. which access_control
-    // entry and why) are far more actionable than the generic top-level
-    // message ("Input validation failed") alone.
-    const fieldErrors = err.detail.errors
-      ?.map((e) => (e.fields?.length ? `${e.fields.join(", ")}: ${e.message}` : e.message))
-      .join("; ");
-    return `${fieldErrors || err.message} (HTTP ${err.status})`;
-  }
-  if (err instanceof Error) return err.message;
-  return fallback;
-}
-
 /**
  * GET → edit → (re-GET, confirm diff) → PUT lifecycle for one settings
  * resource. `load` is called both on mount and immediately before saving, so
@@ -90,7 +76,7 @@ export function useSettingsEditor<T extends object>(opts: {
         setDraft(structuredClone(s));
         setError(null);
       } catch (err) {
-        if (!cancelled) setError(describe(err, "Failed to load settings"));
+        if (!cancelled) setError(describeApiError(err, "Failed to load settings"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -171,7 +157,7 @@ export function useSettingsEditor<T extends object>(opts: {
       setConflicts(detectConflicts(original, current, changes));
       setStage("confirming");
     } catch (err) {
-      setSaveError(describe(err, "Could not re-read settings before saving"));
+      setSaveError(describeApiError(err, "Could not re-read settings before saving"));
       setStage("error");
     }
   }, [original, changes, load]);
@@ -195,7 +181,7 @@ export function useSettingsEditor<T extends object>(opts: {
       setFresh(null);
       setStage("saved");
     } catch (err) {
-      setSaveError(describe(err, "Save failed"));
+      setSaveError(describeApiError(err, "Save failed"));
       setStage("error");
     }
   }, [fresh, changes, save, load]);
